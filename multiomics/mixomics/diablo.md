@@ -205,4 +205,21 @@ perf.diablo = perf(basic.diablo.model, validation = 'Mfold',
 
 plot(perf.diablo) # plot output of tuning
 ```
+> Este paso sirve para averiguar cuántas componentes latentes necesita realmente tu modelo para clasificar bien las muestras sin meter ruido ni sobreajuste. Anteriormente creamos 5 componentes, de modo que en este paso nos permite evaluar el error de clasificación en hasta 5 componentes para ver en qué punto el modelo deja de mejorar.
+
 ![error_rate_plot](plots/error_rate_plot.png)
+> La función `perf()` muestra 3 reglas distintas: `max.dist` (valor predicho más alto; destaca cuando los grupos están muy bien separados), `centroids.dist`(asigna la muestra a la clase cuyo centro geométrico esté más creca; suele ser la opción más estble y robusta en DIABLO) y `magalanobis.dist` (igual que centroides pero teniendo en cuenta la covarianza de cada grupo; destaca cuando un grupo está mucho más disperso que el otro).
+
+> El error se mide con `Overall.BER`: Ratio de Error Balanceado, calcula el error en cada clase por separado y hace la media; y `Overall.ER`: Ratio de Error, porcentaje total de muestras mal clasificadas; puede ser engañoso si una clase tiene muchos más pacientes que otra.
+
+From the performance plot above (Figure 2) **we observe that both overall and balanced error rate (BER) decrease from 1 to 2 components**. The standard deviation indicates a potential slight gain in adding more components. The centroids.dist distance seems to give the best accuracy (see Supplemental Material in [6]). Considering this distance and the BER, the output $choice.ncomp indicates the optimal number of components for the final DIABLO model.
+```r
+# set the optimal ncomp value
+ncomp = perf.diablo$choice.ncomp$WeightedVote["Overall.BER", "centroids.dist"] 
+# show the optimal choice for ncomp for each dist metric
+perf.diablo$choice.ncomp$WeightedVote 
+##             max.dist centroids.dist mahalanobis.dist
+## Overall.ER         3              2                3
+## Overall.BER        3              2                3
+```
+> Al reproducir reste tutorial, el número de componentes que me devuelve la función anterior es 3 en todos los casos. Es posible que se deba a cierta aleatoriedad en la función perf() a pesar de que se indicó una sed.seed(123) al comienzo de este tutorial.
