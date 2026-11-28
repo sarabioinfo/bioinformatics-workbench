@@ -143,3 +143,66 @@ plotVar(pls3, cutoff = 0.5, title = "(c) mRNA vs proteomics",
 
 <img src="plots/circle_correlation_plot_c.png" alt="plot_c" width="400">
 
+The strong correlation between a large portion of the miRNA and mRNA features along the first component and to a slightly lesser extent on the second component is depicted in (a). Some of the features in (b) have very strong clustering while other do not, suggesting that some features of the mRNA and protein dataframes are highly correlated. The mRNA and protein features in (c) are the most weakly clustered but are the most strongly correlated along the first component specifically.
+
+Below is are correlations between the first component of each dataset for all three PLS models. It can be seen the values are around ~0.8 - 0.9.
+
+> A continuación, pasamos de la inspección visual a la cuantificación numérica: medimos cómo de alineados están los bloques de datos entre sí a lo largo de la primera componente. El calculo que se hace a continuación comprueba si las muestras se ordenan igual según un conjunto de datos y según el otro. 
+
+```r
+# calculate correlation of miRNA and mRNA
+cor(pls1$variates$X, pls1$variates$Y) 
+##           comp1
+## comp1 0.8841792
+
+# calculate correlation of miRNA and proteins
+cor(pls2$variates$X, pls2$variates$Y) 
+##           comp1
+## comp1 0.8361993
+
+# calculate correlation of mRNA and proteins
+cor(pls3$variates$X, pls3$variates$Y) 
+##           comp1
+## comp1 0.9360264
+```
+> **miRNA vs mRNA**: 0.88 -> Tienen una correlación muy fuerte. Hay una relación clara entre ambos. **miRNA vs proteins**: 0.84 -> Tienen tambien una correlación bastante fuerte. **mRNA vs proteins**: 0.94 -> La correlación más alta de todas. Esto tiene sentido biológico directo.
+> Las tres correlaciones son muy altas, así que se puede confirmar que los tres bloques comparten mucha información común y tiene sentido integrarlos juntos en DIABLO
+
+## Initial DIABLO Model
+
+### Design
+The moderate to high correlation between these features means that an appropriate value for the design matrix would be about ~0.8 - 0.9. However, as discussed in the N-Integration Methods page, values above 0.5 will cause a reduction in predictive ability of the model - and prediction is what is desired in this context. Hence, a value of 0.1 will be used to prioritise the discriminative ability of the model.
+
+> Los valores superiores a 0.5 reducen la capacidad predictiva del modelo, que es precisamente lo que buscamos. Elegir un valor bajo (0.1), maximiza la capacidad predictiva, sin perder del todo la integración multiómica.
+
+```r
+# for square matrix filled with 0.1s
+design = matrix(0.1, ncol = length(data), nrow = length(data), 
+                dimnames = list(names(data), names(data)))
+diag(design) = 0 # set diagonal to 0s
+
+design
+##            miRNA mRNA proteomics
+## miRNA        0.0  0.1        0.1
+## mRNA         0.1  0.0        0.1
+## proteomics   0.1  0.1        0.0
+```
+> Se crea una matriz de 3x3 de 0.1, y 0.0 en la diagonal (para no maximizar la  correlación de un bloque consigo mismo).
+
+With a design in place, the initial DIABLO model can be generated. An arbitrarily high number of components (ncomp = 5) will be used.
+```r
+# form basic DIABLO model
+basic.diablo.model = block.splsda(X = data, Y = Y, ncomp = 5, design = design) 
+```
+> Modelo inicial de DIABLO, con un número de componentes intencionadamente alto, y posteriormente veremos a partir de qué componente el error dejó de mejorar.
+
+## Tuning the number of components
+To choose the number of components for the final DIABLO model, the function perf() is run with 10-fold cross-validation repeated 10 times.
+```r
+# run component number tuning with repeated CV
+perf.diablo = perf(basic.diablo.model, validation = 'Mfold', 
+                   folds = 10, nrepeat = 10) 
+
+plot(perf.diablo) # plot output of tuning
+```
+![error_rate_plot](plots/error_rate_plot.png)
