@@ -297,7 +297,7 @@ plotDIABLO() is a diagnostic plot to check whether the correlation between compo
 ```r
 plotDiablo(final.diablo.model, ncomp = 1)
 ```
-![final_diablo_model](plots/final_diablo_model.png)
+![final_diablo_model_plot](plots/final_diablo_model_plot.png)
 
 FIGURE 3: Diagnostic plot from multiblock sPLS-DA applied on the breast.TCGA study. Samples are represented based on the specified component (here ncomp = 1) for each data set (mRNA, miRNA and protein). Samples are coloured by breast cancer subtype and 95% confidence ellipse plots are represented.
 
@@ -310,7 +310,7 @@ plotIndiv(final.diablo.model, ind.names = FALSE, legend = TRUE,
           title = 'DIABLO Sample Plots')
 ```
 
-![multiblock](plots/multiblock.png)
+![multiblock_plot](plots/multiblock_plot.png)
 
 FIGURE 4: Sample plot from multiblock sPLS-DA performed on the breast.TCGA study. The samples are plotted according to their scores on the first 2 components for each data set. Samples are coloured by cancer subtype
 
@@ -321,7 +321,7 @@ plotArrow(final.diablo.model, ind.names = FALSE, legend = TRUE,
           title = 'DIABLO')
 ```
 
-![arrow](plots/arrow.png)
+![arrow_plot](plots/arrow_plot.png)
 
 FIGURE 5: Arrow plot from multiblock sPLS-DA performed on the breast.TCGA study. The samples are projected into the space spanned by the first two components for each data set then overlaid across data sets.
 
@@ -336,7 +336,7 @@ plotVar(final.diablo.model, var.names = FALSE,
         pch = c(16, 17, 15), cex = c(2,2,2), 
         col = c('darkorchid', 'brown1', 'lightgreen'))
 ```
-![correlation](plots/correlation.png)
+![correlation_circle_plot](plots/correlation_circle_plot.png)
 
 FIGURE 6: Correlation circle plot from multiblock sPLS-DA performed on the breast.TCGA study. Variable types are indicated with different symbols and colours, and are overlaid on the same plot.
 
@@ -347,7 +347,7 @@ circosPlot(final.diablo.model, cutoff = 0.7, line = TRUE,
            color.blocks= c('darkorchid', 'brown1', 'lightgreen'),
            color.cor = c("chocolate3","grey20"), size.labels = 1.5)
 ```
-![circos](plots/circos.png)
+![circos_plot](plots/circos_plot.png)
 
 FIGURE 7: Circos plot from multiblock sPLS-DA performed on the breast.TCGA study. The plot represents the correlations greater than 0.7 between variables of different types, represented on the side quadrants
 
@@ -358,7 +358,7 @@ network(final.diablo.model, blocks = c(1,2,3),
         color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
 ```
 
-![network](plots/network.png)
+![network_plot](plots/network_plot.png)
 
 FIGURE 8: Relevance network for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. Each node represents a selected with colours indicating their type. The colour of the edges represent positive or negative correlations
 
@@ -375,7 +375,7 @@ The function plotLoadings() visualises the loading weights of each selected vari
 ```r
 plotLoadings(final.diablo.model, comp = 2, contrib = 'max', method = 'median')
 ```
-![loading](plots/loading.png)
+![loading_plot](plots/loading_plot.png)
 
 FIGURE 9: Loading plot for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. The most important variables (according to the absolute value of their coefficients) are ordered from bottom to top. As this is a supervised analysis, colours indicate the class for which the median expression value is the highest for each feature
 
@@ -385,7 +385,7 @@ cimDiablo(final.diablo.model)
 ## 
 ## trimming values to [-3, 3] range for cim visualisation. See 'trim' arg in ?cimDiablo
 ```
-![heatmap](plots/heatmap.png)
+![heatmap_plot](plots/heatmap_plot.png)
 
 FIGURE 10: Clustered Image Map for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. By default, Euclidean distance and Complete linkage methods are used. The CIM represents samples in rows (indicated by their breast cancer subtype on the left hand side of the plot) and selected features in columns (indicated by their data type at the top of the plot).
 
