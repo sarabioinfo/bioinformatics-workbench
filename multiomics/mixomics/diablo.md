@@ -239,7 +239,7 @@ test.keepX = list (mRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)),
                    miRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)),
                    proteomics = c(5:9, seq(10, 18, 2), seq(20,30,5)))
 ```
-> Rejilla de prueba (test.keepX): para cada bloque ómico se define una lista de candidatos que equivale a 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30.
+> Rejilla de prueba (test.keepX): para cada bloque ómico se define una lista de 13 valores: 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30. Es decir, 13^3 = 2197 combinaciones por componente. Con 10 folds son unos 21970 ajustes por componente, así que puede tardar. 
 ```r
 # run the feature selection tuning (este paso puede tardar varios minutos)
 tune.TCGA = tune.block.splsda(X = data, Y = Y, ncomp = ncomp, 
@@ -247,7 +247,7 @@ tune.TCGA = tune.block.splsda(X = data, Y = Y, ncomp = ncomp,
                               validation = 'Mfold', folds = 10, nrepeat = 1,
                               dist = "centroids.dist")
 ```
-> La función tune.block.splsda evalúa todas las combinaciones posiblles entre los tres bloques mediante validación cruzada, pero lo hace componente por componente. folds = 10 significa que mis pacientes se dividen en 10 grupos del mismo tamaño para evaluar el modelo. Entrena con 9 paquetes y prueba 1. El número de folds no debería superar al número de muestras de la clase más pequeña. Por ejemplo, si el grupo más pequeño tiene 6 pacientes, habría que bajar a folds = 5 o folds = 3. Lo ideal es que cada fold tenga 
+> La función tune.block.splsda evalúa todas las combinaciones posibles entre los tres bloques mediante validación cruzada, pero lo hace componente por componente. folds = 10 significa que mis pacientes se dividen en 10 grupos del mismo tamaño para evaluar el modelo. Entrena con 9 y prueba 1. El número de folds no debería superar al número de muestras de la clase más pequeña. Por ejemplo, si el grupo más pequeño tiene 6 pacientes, habría que bajar a folds = 5 o folds = 3. 
 
 The number of features to select on each component is returned in tune.TCGA$choice.keepX.
 
@@ -290,3 +290,168 @@ selectVar(final.diablo.model, block = 'mRNA', comp = 1)$mRNA$name
 ## [22] "NCAPG2"  "SLC19A2" "EPHB3"   "FAM63A"
 ```
 # Plots
+## Sample plots
+
+plotDIABLO() is a diagnostic plot to check whether the correlation between components from each data set has been maximised as specified in the design matrix. We specify which dimension to be assessed with the ncomp argument.
+
+```r
+plotDiablo(final.diablo.model, ncomp = 1)
+```
+![final_diablo_model](plots/final_diablo_model.png)
+
+FIGURE 3: Diagnostic plot from multiblock sPLS-DA applied on the breast.TCGA study. Samples are represented based on the specified component (here ncomp = 1) for each data set (mRNA, miRNA and protein). Samples are coloured by breast cancer subtype and 95% confidence ellipse plots are represented.
+
+As can be seen in Figure 3, the first components from each data set are highly correlated to each other (indicated by the large numbers in the bottom left). The colours and ellipses related to the sample subtypes indicate the discriminative power of each component to separate the different tumour subtypes. For the first component, the centroids of each subtype are distinct but there is a moderate amount of overlap between each sample group in their confidence ellipses.
+
+The sample plot with the plotIndiv() function projects each sample into the space spanned by the components of each block (Figure 4). Clustering of the samples can be better assessed with this plot. It seems that the quality of clustering of the mRNA data is the highest with the miRNA clustering quality being the lowest. This suggests that the mRNA is likely to hold more discriminative power within the model.
+
+```r
+plotIndiv(final.diablo.model, ind.names = FALSE, legend = TRUE, 
+          title = 'DIABLO Sample Plots')
+```
+
+![multiblock](plots/multiblock.png)
+
+FIGURE 4: Sample plot from multiblock sPLS-DA performed on the breast.TCGA study. The samples are plotted according to their scores on the first 2 components for each data set. Samples are coloured by cancer subtype
+
+In the arrow plot below (Figure), the start of the arrow indicates the centroid between all data sets for a given sample and the tips of the arrows indicate the location of that sample in each block. Such graphics highlight the agreement between all data sets at the sample level. While somewhat difficult to interpret, even qualitatively, Figure 5 shows that the agreement within the LumA group seems to be the highest and lowest in the Her2 group.
+
+```r
+plotArrow(final.diablo.model, ind.names = FALSE, legend = TRUE, 
+          title = 'DIABLO')
+```
+
+![arrow](plots/arrow.png)
+
+FIGURE 5: Arrow plot from multiblock sPLS-DA performed on the breast.TCGA study. The samples are projected into the space spanned by the first two components for each data set then overlaid across data sets.
+
+# Variable plots
+Several graphical outputs are available to visualise and mine the associations between the selected variables.
+
+The best starting point to evaluate the correlation structure between variables is with the correlation circle plot, depicted in Figure 6. A majority of the miRNA variables are positively correlated with the first component while the mRNA variables seem to separate along this dimension. These first two components correlate highly with the selected variables from the proteomics dataset. From this, the correlation of each selected feature from all three datasets can be evaluated based on their proximity. s
+
+```r
+plotVar(final.diablo.model, var.names = FALSE, 
+        style = 'graphics', legend = TRUE,
+        pch = c(16, 17, 15), cex = c(2,2,2), 
+        col = c('darkorchid', 'brown1', 'lightgreen'))
+```
+![correlation](plots/correlation.png)
+
+FIGURE 6: Correlation circle plot from multiblock sPLS-DA performed on the breast.TCGA study. Variable types are indicated with different symbols and colours, and are overlaid on the same plot.
+
+The circos plot is exclusive to integrative frameworks and represents the correlations between variables of different types, represented on the side quadrants. From Figure 7, it seems that the miRNA variables are almost entirely negatively correlated with the other two dataframes. The proteomics features are the opposite, such that they display primarily positive correlations while the mRNA variables are more mixed. Note that these correlations are above a value of 0.7 (cutoff = 0.7). All the interpretations made above are only relevant for features with very strong correlations.
+
+```r
+circosPlot(final.diablo.model, cutoff = 0.7, line = TRUE,
+           color.blocks= c('darkorchid', 'brown1', 'lightgreen'),
+           color.cor = c("chocolate3","grey20"), size.labels = 1.5)
+```
+![circos](plots/circos.png)
+
+FIGURE 7: Circos plot from multiblock sPLS-DA performed on the breast.TCGA study. The plot represents the correlations greater than 0.7 between variables of different types, represented on the side quadrants
+
+Another visualisation of the correlations between the different types of variables is the relevance network, which is also built on the similarity matrix (as is the circos plot). Each colour represents a type of variable. Figure 8 shows this network which has a lower cutoff an Figure 7 (cutoff = 0.4). Two distinct clusters can be observed, though due to the density of the plot the relationships within the cluster are hard to determine. The interactive version of this plot would be useful here.
+
+```r
+network(final.diablo.model, blocks = c(1,2,3),
+        color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
+```
+
+![network](plots/network.png)
+
+FIGURE 8: Relevance network for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. Each node represents a selected with colours indicating their type. The colour of the edges represent positive or negative correlations
+
+The network can be saved in a .gml format to be input into the software Cytoscape, using the R package igraph. An example is shown directly below.
+```r
+library(igraph)
+my.network = network(final.diablo.model, blocks = c(1,2,3),
+        color.node = c('darkorchid', 'brown1', 'lightgreen'), cutoff = 0.4)
+write.graph(my.network$gR, file = "myNetwork.gml", format = "gml")
+```
+
+The function plotLoadings() visualises the loading weights of each selected variable on each component and each data set (Figure 9). The colour indicates the class in which the variable has the maximum level of expression (contrib = 'max') using the median (method = 'median'). Figure 9 depicts the loading values for the second dimension.
+
+```r
+plotLoadings(final.diablo.model, comp = 2, contrib = 'max', method = 'median')
+```
+![loading](plots/loading.png)
+
+FIGURE 9: Loading plot for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. The most important variables (according to the absolute value of their coefficients) are ordered from bottom to top. As this is a supervised analysis, colours indicate the class for which the median expression value is the highest for each feature
+
+The cimDIABLO() function is a clustered image map specifically implemented to represent the multi-omics molecular signature expression for each sample. From Figure 10, the areas of homogeneous expression levels for a set of samples across a set of features can be determined. For instance, the Her2 samples were the only group to show extremely high levels of expression for a specific set of proteins (seen by the small, red block in the middle bottom of Figure 10). This indicates these features are fairly discriminating for this subtype.
+```r
+cimDiablo(final.diablo.model)
+## 
+## trimming values to [-3, 3] range for cim visualisation. See 'trim' arg in ?cimDiablo
+```
+![heatmap](plots/heatmap.png)
+
+FIGURE 10: Clustered Image Map for the variables selected by multiblock sPLS-DA performed on the breast.TCGA study on component 1. By default, Euclidean distance and Complete linkage methods are used. The CIM represents samples in rows (indicated by their breast cancer subtype on the left hand side of the plot) and selected features in columns (indicated by their data type at the top of the plot).
+
+# Performance of the model
+We assess the performance of the model using 10-fold cross-validation repeated 10 times, using the function perf(). The method runs a block.splsda() model on the pre-specified arguments input from the final.diablo.model object, but on cross-validated samples. We then assess the accuracy of the prediction on the left-out samples.
+
+In addition to the usual (balanced) classification error rates, predicted dummy variables and variates, as well as the stability of the selected features, the perf() function for DIABLO outputs the performance based on Majority Vote (each data set votes for a class for a particular test sample) or a weighted vote, where the weight is defined according to the correlation between the latent component associated to a particular data set and the outcome.
+
+Since the tune() function was used with the centroid.dist argument, the outputs of the perf() function for that same distance are examined. The following code may take a few minutes to run.
+```r
+# run repeated CV performance evaluation
+perf.diablo = perf(final.diablo.model, validation = 'Mfold', 
+                   M = 10, nrepeat = 10, 
+                   dist = 'centroids.dist') 
+
+perf.diablo$MajorityVote.error.rate
+## $centroids.dist
+##                  comp1      comp2
+## Basal       0.03111111 0.04444444
+## Her2        0.16000000 0.16666667
+## LumA        0.06666667 0.01733333
+## Overall.ER  0.07466667 0.05533333
+## Overall.BER 0.08592593 0.07614815
+perf.diablo$WeightedVote.error.rate
+## $centroids.dist
+##                  comp1      comp2
+## Basal       0.01111111 0.04444444
+## Her2        0.09333333 0.13333333
+## LumA        0.06666667 0.01733333
+## Overall.ER  0.05533333 0.04866667
+## Overall.BER 0.05703704 0.06503704
+```
+
+From the above output, it can be seen that the error rate across the board is quite low, indicating the constructed DIABLO model does a fairly good job of classifying novel samples.
+
+An AUC plot per block can also be obtained using the function auroc(). The interpretation of this output may not be particularly insightful in relation to the performance evaluation of our methods, but can complement the statistical analysis..
+```r
+auc.splsda = auroc(final.diablo.model, roc.block = "miRNA", 
+                   roc.comp = 2, print = FALSE)
+```
+![ROC_curve](plots/ROC_curve.png)
+
+FIGURE 11: ROC and AUC based on multiblock sPLS-DA performed on the ```breast.TCGA``` study for the miRNA data set after 2 components. The function calculates the ROC curve and AUC for one class vs. the others.
+
+# Prediction on an external test set
+The ```predict()``` function predicts the class of samples from a test set. In our specific case, one data set is missing in the test set but the method can still be applied. Make sure the name of the blocks correspond exactly.
+```r
+data.test.TCGA = list(mRNA = breast.TCGA$data.test$mrna,
+                      miRNA = breast.TCGA$data.test$mirna)
+
+predict.diablo = predict(final.diablo.model, newdata = data.test.TCGA)
+```
+The confusion table compares the real subtypes with the predicted subtypes for a 2-component model, for the distance of interest. This model performs quite well as it makes only two errors:
+```r
+confusion.mat = get.confusion_matrix(truth = breast.TCGA$data.test$subtype,
+                     predicted = predict.diablo$WeightedVote$centroids.dist[,2])
+confusion.mat
+##       predicted.as.Basal predicted.as.Her2 predicted.as.LumA
+## Basal                 20                 1                 0
+## Her2                   0                14                 0
+## LumA                   0                 1                34
+```
+These two errors correspond to a very low balanced error rate.
+```r
+get.BER(confusion.mat)
+## [1] 0.02539683
+```
+
+
