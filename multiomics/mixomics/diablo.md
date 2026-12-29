@@ -205,7 +205,7 @@ perf.diablo = perf(basic.diablo.model, validation = 'Mfold',
 
 plot(perf.diablo) # plot output of tuning
 ```
-> Este paso sirve para averiguar cuántas componentes latentes necesita realmente tu modelo para clasificar bien las muestras sin meter ruido ni sobreajuste. Anteriormente creamos 5 componentes, de modo que en este paso nos permite evaluar el error de clasificación en hasta 5 componentes para ver en qué punto el modelo deja de mejorar.
+> Este paso sirve para averiguar cuántas componentes latentes necesita realmente tu modelo para clasificar bien las muestras sin meter ruido ni sobreajuste. Anteriormente creamos 5 componentes, de modo que en este paso nos permite evaluar el error de clasificación en hasta 5 componentes para ver en qué punto el modelo deja de mejorar. Como criterio personal, si el BER no baja >5% entre una componente y otra, dejo el menor número de componentes. En este caso por ejemplo, elegiría 2 componentes, aunque más adelante el programa recomiende 3.
 
 ![error_rate_plot](plots/error_rate_plot.png)
 > La función `perf()` muestra 3 reglas distintas: `max.dist` (valor predicho más alto; destaca cuando los grupos están muy bien separados), `centroids.dist`(asigna la muestra a la clase cuyo centro geométrico esté más creca; suele ser la opción más estble y robusta en DIABLO) y `magalanobis.dist` (igual que centroides pero teniendo en cuenta la covarianza de cada grupo; destaca cuando un grupo está mucho más disperso que el otro).
@@ -222,4 +222,71 @@ perf.diablo$choice.ncomp$WeightedVote
 ## Overall.ER         3              2                3
 ## Overall.BER        3              2                3
 ```
-> Al reproducir reste tutorial, el número de componentes que me devuelve la función anterior es 3 en todos los casos. Es posible que se deba a cierta aleatoriedad en la función perf() a pesar de que se indicó una sed.seed(123) al comienzo de este tutorial.
+> ncomp serían 3 componentes. Como aclaración, al reproducir este tutorial, el número de componentes que me devuelve la función anterior es 3 en todos los casos (en la matriz completa), y otras veces me devuelve 2/5;2/2;3/3. Es posible que se deba a cierta aleatoriedad en la función perf() a pesar de que se indicó una sed.seed(123) al comienzo de este tutorial.
+
+## Tuning the number of features
+
+This tuning function should be used to tune the keepX parameters in the block.splsda() function.
+
+We choose the optimal number of variables to select in each data set using the tune.block.splsda() function, for a grid of keepX values for each type of omics. Note that the function has been set to favour a relatively small signature while allowing us to obtain a sufficient number of variables for downstream validation and/or interpretation. See ?tune.block.splsda.
+
+The function tune is run with 10-fold cross validation, but repeated only once. Note that for a more thorough tuning process, provided sufficient computational time, we could increase the nrepeat argument. Here we have saved the results into an RData object that is available for download as the tuning can take a very long time, especially on lower end machines.
+> En este paso decidimos cuantas variables exactas conservar de cada ómica en cada componente. Buscamos la firma biológica más pequeña y limpia posible que mantenga un buen rendimiento predictivo.
+
+```r
+# set grid of values for each component to test
+test.keepX = list (mRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)), 
+                   miRNA = c(5:9, seq(10, 18, 2), seq(20,30,5)),
+                   proteomics = c(5:9, seq(10, 18, 2), seq(20,30,5)))
+```
+> Rejilla de prueba (test.keepX): para cada bloque ómico se define una lista de candidatos que equivale a 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30.
+```r
+# run the feature selection tuning (este paso puede tardar varios minutos)
+tune.TCGA = tune.block.splsda(X = data, Y = Y, ncomp = ncomp, 
+                              test.keepX = test.keepX, design = design,
+                              validation = 'Mfold', folds = 10, nrepeat = 1,
+                              dist = "centroids.dist")
+```
+> La función tune.block.splsda evalúa todas las combinaciones posiblles entre los tres bloques mediante validación cruzada, pero lo hace componente por componente. folds = 10 significa que mis pacientes se dividen en 10 grupos del mismo tamaño para evaluar el modelo. Entrena con 9 paquetes y prueba 1. El número de folds no debería superar al número de muestras de la clase más pequeña. Por ejemplo, si el grupo más pequeño tiene 6 pacientes, habría que bajar a folds = 5 o folds = 3. Lo ideal es que cada fold tenga 
+
+The number of features to select on each component is returned in tune.TCGA$choice.keepX.
+
+```r
+list.keepX = tune.TCGA$choice.keepX # set the optimal values of features to retain
+list.keepX
+## $miRNA
+## [1] 10  5
+## 
+## $mRNA
+## [1] 25 16
+## 
+## $proteomics
+## [1] 8 5
+```
+
+# Final model
+The final DIABLO model is run as:
+```r
+# set the optimised DIABLO model
+final.diablo.model = block.splsda(X = data, Y = Y, ncomp = ncomp, 
+                          keepX = list.keepX, design = design)
+```
+
+The warning message informs us that the outcome y has been included automatically in the design, so that the covariance between each block’s component and the outcome is maximised, as shown in the final design output.
+```r
+final.diablo.model$design # design matrix for the final model
+##            miRNA mRNA proteomics Y
+## miRNA        0.0  0.1        0.1 1
+## mRNA         0.1  0.0        0.1 1
+## proteomics   0.1  0.1        0.0 1
+## Y            1.0  1.0        1.0 0
+The selected variables can be extracted with the function selectVar(), for example in the mRNA block, as seen below. Note that the stability of selected variables can be extracted from the output of the perf() function.
+
+# the features selected to form the first component
+selectVar(final.diablo.model, block = 'mRNA', comp = 1)$mRNA$name 
+##  [1] "ZNF552"  "KDM4B"   "CCNA2"   "LRIG1"   "PREX1"   "FUT8"    "C4orf34"
+##  [8] "TTC39A"  "ASPM"    "SLC43A3" "MEX3A"   "SEMA3C"  "E2F1"    "STC2"   
+## [15] "FMNL2"   "LMO4"    "MED13L"  "DTWD2"   "CSRP2"   "NTN4"    "KIF13B" 
+## [22] "NCAPG2"  "SLC19A2" "EPHB3"   "FAM63A"
+```
+# Plots
